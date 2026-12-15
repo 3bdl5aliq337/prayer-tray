@@ -1,0 +1,7 @@
+node_modules/
+out/
+*.log
+tools/depth/.venv/
+tools/depth/model/
+assets/sounds-trial/*.wav
+assets/sounds/whoosh.wav

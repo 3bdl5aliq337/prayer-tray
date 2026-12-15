@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src file:; img-src 'self' data: file:; font-src 'self'">
+<title>Prayer Tray</title>
+<style>
+  @font-face { font-family: "Quran"; src: url("assets/fonts/AmiriQuran.ttf"); }
+  :root { --ink: #fff; --muted: rgba(255,255,255,.74); --glow: #ffe7a3; --accent: #ffd36b; --rule: rgba(255,255,255,.22); --btn: rgba(0,0,0,.22); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: transparent; overflow: hidden; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+  body { padding: 14px; }
+
+  .card {
+    position: relative; overflow: hidden; border-radius: 18px; padding: 16px 18px 14px; color: var(--ink);
+    box-shadow: 0 12px 34px rgba(0,0,0,.38), 0 0 0 1px rgba(255,255,255,.14) inset;
+    transform: translateX(110%); opacity: 0;
+    transition: transform 2.6s cubic-bezier(.22,.7,.2,1), opacity 1.2s ease;
+  }
+  .card.in { transform: none; opacity: 1; }
+  .rd .card { transform: scale(.975); transition: transform .7s cubic-bezier(.2,.7,.2,1), opacity .7s ease; }
+  .rd .card.in { transform: none; }
+  .rd .card.out { transform: scale(.985); transition: transform .3s ease, opacity .3s ease; }
+  .card.out { transform: translateX(30px) scale(.97); opacity: 0; transition: transform .45s ease-in, opacity .4s ease-in; }
+
+  /* themes */
+  .fajr    { background: linear-gradient(160deg, #24305e 0%, #6b4f8f 38%, #f08a5d 74%, #ffd38a 100%); --glow:#fff1c1; --accent:#ffe08a; }
+  .sunrise { background: linear-gradient(170deg, #5fa8e8 0%, #9fd0f5 40%, #ffd58c 78%, #ff9f5a 100%); --glow:#fff6d6; --accent:#b4560a; --muted: rgba(20,40,70,.78); --rule: rgba(20,40,70,.18); --btn: rgba(255,255,255,.4); color:#13294a; }
+  .dhuhr   { background: linear-gradient(160deg, #1f7ad6 0%, #3aa0f0 55%, #8fd3ff 100%); --glow:#fffbe0; --accent:#fff3a6; }
+  .asr     { background: linear-gradient(160deg, #b85d1f 0%, #e09432 55%, #f6c96a 100%); --glow:#fff2c9; --accent:#ffe9a8; }
+  .maghrib { background: linear-gradient(160deg, #2a1e4d 0%, #8e3b6b 45%, #f0744a 85%, #f9b36a 100%); --glow:#ffd9b0; --accent:#ffc48a; }
+  .isha    { background: linear-gradient(160deg, #070b1f 0%, #121c45 55%, #24306b 100%); --glow:#cfe0ff; --accent:#aac4ff; }
+
+  .sun { position: absolute; right: -30px; bottom: -70px; width: 170px; height: 170px; border-radius: 50%;
+         background: radial-gradient(circle, #fff7d1 0%, #ffd77a 35%, rgba(255,190,90,.0) 70%);
+         animation: rise 6s ease-out forwards, pulse 4s ease-in-out 6s infinite; opacity: .9; pointer-events: none; }
+  @keyframes rise { from { transform: translateY(60px); opacity: 0; } to { transform: translateY(0); opacity: .9; } }
+  @keyframes pulse { 50% { transform: scale(1.06); } }
+  .stars { position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(1px 1px at 20% 30%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 70% 20%, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 85% 60%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 40% 75%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 55% 45%, #fff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 10% 80%, #fff 50%, transparent 51%);
+    animation: twinkle 3s ease-in-out infinite; opacity: .7; }
+  @keyframes twinkle { 50% { opacity: .35; } }
+
+  /* scene picture behind the card, with slow motion and a light effect per prayer */
+  .card.has-scene { background: #0d0f18; box-shadow: none;
+    /* the card's edge melts away over a few pixels instead of ending in a hard, stepped line */
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 5px, #000 calc(100% - 5px), transparent), linear-gradient(0deg, transparent, #000 5px, #000 calc(100% - 5px), transparent);
+    -webkit-mask-composite: source-in; mask-composite: intersect; }
+  .scene { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .scene img { position: absolute; left: -6%; top: -6%; width: 112%; height: 112%; object-fit: cover;
+               opacity: 0; transition: opacity 1.2s ease; animation: drift 60s ease-in-out infinite alternate; }
+  .scene img.ok { opacity: 1; }
+  /* the same picture drawn with depth (near things move more); it fades in over the flat one */
+  .scene canvas.depth { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.6s ease; }
+  .scene canvas.depth.ok { opacity: 1; }
+  @keyframes drift { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.12) translate(-3.2%, -1.8%); } }
+  .scene .fx { position: absolute; inset: 0; }
+  /* readable text and soft inner edges */
+  .shade { position: absolute; inset: 0; pointer-events: none;
+           background: linear-gradient(to bottom, rgba(5,8,20,.34) 0%, rgba(5,8,20,.10) 34%, rgba(5,8,20,.16) 60%, rgba(5,8,20,.42) 100%);
+           box-shadow: inset 0 0 60px 14px rgba(0,0,0,.34), inset 0 0 14px 3px rgba(0,0,0,.22); }
+  .dhuhr .shade, .asr .shade { background: linear-gradient(to bottom, rgba(5,8,20,.40) 0%, rgba(5,8,20,.16) 34%, rgba(5,8,20,.24) 60%, rgba(5,8,20,.48) 100%); }
+  /* Fajr and sunrise: low haze drifting over the ground */
+  .fx.haze::before, .fx.haze::after { content: ""; position: absolute; left: -40%; width: 180%; bottom: -8%; height: 58%;
+    background: radial-gradient(ellipse at 30% 70%, rgba(255,240,230,.30), transparent 60%), radial-gradient(ellipse at 75% 80%, rgba(255,235,225,.24), transparent 55%);
+    filter: blur(14px); animation: mist 46s ease-in-out infinite alternate; }
+  .fx.haze::after { bottom: -14%; opacity: .8; animation-duration: 63s; animation-direction: alternate-reverse; }
+  @keyframes mist { from { transform: translateX(-6%); } to { transform: translateX(10%); } }
+  /* Dhuhr and Asr: warm sunlight breathing through the leaves */
+  .fx.sunlight { background: radial-gradient(ellipse at 70% 0%, rgba(255,244,200,.38), transparent 60%); mix-blend-mode: screen; animation: breathe 9s ease-in-out infinite; }
+  .asr .fx.sunlight { background: radial-gradient(ellipse at 0% 25%, rgba(255,200,120,.42), transparent 62%); }
+  @keyframes breathe { 50% { opacity: .55; } }
+  /* Maghrib and Isha: lamps and afterglow that flicker a little */
+  .fx.flicker { background: radial-gradient(ellipse at 50% 70%, rgba(255,170,80,.22), transparent 65%); mix-blend-mode: screen; animation: breathe 11s ease-in-out infinite; } /* a slow, smooth change of the lamp light, no jumps */
+  .card.has-scene { box-shadow: 0 12px 34px rgba(0,0,0,.42), 0 0 0 1px rgba(255,255,255,.06) inset; }
+  /* text: a tight, darker shadow instead of a wide light glow */
+  .has-scene .content { text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 7px rgba(0,0,0,.6); }
+  .has-scene .verse { text-shadow: 0 1px 3px rgba(0,0,0,.7), 0 0 9px rgba(0,0,0,.6), 0 0 6px var(--glow); }
+  /* the verse: warm ivory with one still warm glow (half strength). Nothing moves or changes on it. */
+  .has-scene .verse { animation: none; color: #fff6e4; text-shadow: 0 1px 3px rgba(0,0,0,.7), 0 0 9px rgba(0,0,0,.55), 0 0 5px rgba(255,240,210,.5), 0 0 14px rgba(255,176,92,.5), 0 0 26px rgba(255,140,50,.28); } /* still, never animated */
+  .has-scene.sunrise { color: #fff; --muted: rgba(255,255,255,.78); --rule: rgba(255,255,255,.22); --btn: rgba(0,0,0,.28); --accent: #ffe08a; --glow: #fff1c1; }
+  .has-scene.sunrise .row b { color: #fff; }
+  .has-scene.sunrise .verse { color: var(--glow); text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 8px rgba(0,0,0,.65), 0 0 5px var(--glow); }
+
+  .content { position: relative; }
+  .head { cursor: pointer; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-right: 26px; }
+  .eyebrow { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .top { align-items: flex-start; min-height: 104px; isolation: isolate; }
+  .lead { flex: 1; min-width: 0; padding-top: 2px; }
+  .lead .eyebrow { margin-top: 6px; } .lead .eyebrow:empty { display: none; }
+  .ar-name { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; }
+  /* already there, no entrance; two slow glides in opposite directions at different speeds (no letter-spacing: it breaks Arabic joining) */
+  .ar-name { align-items: center; position: relative; margin-right: 40px; margin-top: 52px; }
+  .ar-name .lo { font-size: 112px; line-height: 1.15; animation: glide-lo var(--glide, 24s) cubic-bezier(.25,.6,.3,1) both; } /* one slow float to the left over the card's time, slowing to a stop */
+  /* they start apart and meet in the middle */
+  @keyframes glide-lo { from { transform: translateX(46px); } to { transform: translateX(8px); } }
+  .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .sub:empty { display: none; }
+  .title .now { font-style: italic; color: var(--edge, var(--accent)); filter: brightness(1.35); animation: nowpulse 5s ease-in-out infinite; }
+  @keyframes nowpulse { 50% { opacity: .84; text-shadow: 0 0 14px var(--edge, var(--accent)); } }
+  @font-face { font-family: "Gulzar"; src: url("assets/fonts/Gulzar-Regular.ttf"); } /* Open Font License, shipped with the app */
+  @font-face { font-family: "Noto Nastaliq Urdu"; src: url("assets/fonts/NotoNastaliqUrdu.ttf"); }
+  @font-face { font-family: "Aref Ruqaa"; src: url("assets/fonts/ArefRuqaa.ttf"); }
+  @font-face { font-family: "Amiri"; src: url("assets/fonts/Amiri.ttf"); }
+  @font-face { font-family: "Scheherazade New"; src: url("assets/fonts/ScheherazadeNew.ttf"); }
+  @font-face { font-family: "Lateef"; src: url("assets/fonts/Lateef.ttf"); }
+  @font-face { font-family: "Katibeh"; src: url("assets/fonts/Katibeh.ttf"); }
+  @font-face { font-family: "Mirza"; src: url("assets/fonts/Mirza.ttf"); }
+  @font-face { font-family: "Rakkas"; src: url("assets/fonts/Rakkas.ttf"); }
+  .ar-name { font-family: "Gulzar", "Urdu Typesetting", "Aldhabi", "Quran", "Traditional Arabic", serif; font-size: 50px; line-height: 1.15; color: var(--accent); direction: rtl; flex: none;
+             text-shadow: 0 2px 3px rgba(0,0,0,.75), 0 0 14px rgba(0,0,0,.45), 0 0 10px var(--glow); }
+  /* the name takes its colour from the time of day: a warm body with a thin golden or orange edge */
+  .fajr { --name: #f4e4d6; --edge: #cf8f6a; } .sunrise { --name: #ffecc8; --edge: #e2913c; } .dhuhr { --name: #fff3d2; --edge: #cf9a36; }
+  .asr { --name: #ffe1b4; --edge: #c87426; } .maghrib { --name: #ffd6b2; --edge: #bf5a26; } .isha { --name: #e9edf8; --edge: #93a3d6; }
+  /* heavy calligraphy: the stroke in the fill colour thickens the letters, the coloured edge and depth come from drop shadows */
+  .has-scene .ar-name { color: var(--name); paint-order: stroke fill; -webkit-text-stroke: 0;
+    filter: blur(.4px) drop-shadow(0 0 1.6px var(--edge)) drop-shadow(0 0 7px color-mix(in srgb, var(--name) 30%, transparent)) drop-shadow(0 2px 4px rgba(0,0,0,.45)); text-shadow: none; } /* a hair of blur and a soft halo: the letter edges melt into the picture instead of cutting */
+  /* "صلاة" crosses in front of the name: a soft dark halo keeps the two apart */
+  /* the daylight on the name: lit from above at noon, from the side in the afternoon, red at the rims after sunset */
+  .has-scene .ar-name .lo { padding: 1.5em .7em 1em; margin: -1.5em -.7em -1em; /* room that grows with the size, so tall marks are never cut */ -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; background-image: linear-gradient(var(--name), var(--name)); }
+  .has-scene.dhuhr .ar-name .lo { background-image: linear-gradient(180deg, #fffdf0 8%, var(--name) 45%, #e6b85a 100%); }
+  .has-scene.asr .ar-name .lo { background-image: linear-gradient(105deg, #fff6dc 0%, var(--name) 38%, #d98a3a 100%); background-size: 160% 100%; animation-name: glide-lo, sunsweep; animation-duration: var(--glide, 24s), 14s; animation-timing-function: cubic-bezier(.3,.5,.4,1), ease-in-out; animation-iteration-count: 1, infinite; animation-direction: normal, alternate; animation-fill-mode: both; }
+  .has-scene.maghrib .ar-name .lo { background-image: radial-gradient(ellipse 70% 75% at 50% 45%, var(--name) 45%, #e0703c 100%); }
+  .has-scene.fajr .ar-name .lo, .has-scene.sunrise .ar-name .lo { background-image: linear-gradient(180deg, var(--name) 55%, #e9b79a 100%); }
+  @keyframes sunsweep { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+  /* morning: long thin threads of mist under the name. They only drift sideways, never pulse, and their ends melt away. */
+  .has-scene.fajr .ar-name::before, .has-scene.sunrise .ar-name::before { content: ""; position: absolute; left: -110px; right: -70px; bottom: 6px; height: 30px; pointer-events: none; filter: blur(5px); opacity: .34;
+    background: radial-gradient(ellipse 46% 9% at 50% 30%, rgba(255,246,238,.9), transparent 100%) 0 0 / 300px 100% repeat-x,
+                radial-gradient(ellipse 48% 7% at 50% 58%, rgba(255,242,232,.8), transparent 100%) 0 0 / 420px 100% repeat-x,
+                radial-gradient(ellipse 44% 6% at 50% 82%, rgba(255,240,230,.6), transparent 100%) 0 0 / 240px 100% repeat-x;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 32%, #000 68%, transparent);
+    animation: threads 90s linear infinite; }
+  @keyframes threads { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 300px 0, -420px 0, 240px 0; } }
+  /* afternoon: faint slanted rays behind the name; fainter after sunset */
+  .has-scene.asr .ar-name::before, .has-scene.maghrib .ar-name::before { content: ""; position: absolute; z-index: -1; inset: -34px -50px -10px -90px; pointer-events: none; filter: blur(5px); mix-blend-mode: screen;
+    background: repeating-linear-gradient(118deg, transparent 0 22px, rgba(255,214,150,.20) 30px 38px, transparent 46px 70px);
+    -webkit-mask-image: radial-gradient(ellipse 60% 60% at 45% 45%, #000 20%, transparent 75%); opacity: .7; animation: rays 11s ease-in-out infinite alternate; }
+  .has-scene.maghrib .ar-name::before { opacity: .28; background: repeating-linear-gradient(100deg, transparent 0 26px, rgba(255,150,100,.22) 34px 44px, transparent 52px 80px); animation-name: rays-low; }
+  @keyframes rays { from { opacity: .45; transform: translateX(-8px); } to { opacity: .8; transform: translateX(8px); } }
+  @keyframes rays-low { from { opacity: .16; transform: translateX(-6px); } to { opacity: .32; transform: translateX(6px); } }
+  .title { font-size: 26px; font-weight: 700; line-height: 1.2; }
+  /* on a scene the English lines match the Arabic name: a calm serif in the same warm colour, not hard white */
+  .has-scene .title { font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; font-weight: 400; font-size: 37px; letter-spacing: .01em;
+    color: color-mix(in srgb, var(--name) 88%, #fff); }
+  /* soft letter edges: a thin fringe in the letter's own colour over the dark shadow, so the outline does not look stepped */
+  .has-scene .title, .has-scene .sub { text-shadow: 0 0 1.2px currentColor, 0 0 .6px currentColor, 0 2px 3px rgba(0,0,0,.6), 0 0 8px rgba(0,0,0,.45); -webkit-font-smoothing: antialiased; }
+  .has-scene .title .now { display: block; font-size: .86em; line-height: 1.05; margin-top: 5px; } /* clear of the j's tail in Fajr */
+  .has-scene .title .now.soon { animation: none; }
+  .has-scene .title { white-space: nowrap; } /* "Maghrib now" stays on one line */
+  .has-scene.sunrise .title { color: color-mix(in srgb, var(--name) 88%, #fff); }
+  .has-scene .sub { font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; font-size: 19px; font-style: italic; color: color-mix(in srgb, var(--name) 80%, transparent); }
+  .rows { display: flex; gap: 14px; margin-top: 2px; flex-wrap: wrap; }
+  .row { font-size: 11.5px; color: var(--muted); }
+  .row b { margin-left: 4px; font-size: 12px; color: var(--ink); font-weight: 600; }
+  .sunrise .row b, .sunrise .title { color: #13294a; }
+
+  /* the verse or hadith */
+  .gap { height: 10px; }
+  .has-scene .gap { height: 56px; } /* open space to see the picture */
+  /* every card on a picture has the same size; the open space stretches and the verse sits at the bottom.
+     Only a verse too long for it makes the card taller. */
+  body:not(.reader) .card.has-scene { min-height: 372px; display: flex; flex-direction: column; }
+  body:not(.reader) .has-scene .content { flex: 1; display: flex; flex-direction: column; }
+  body:not(.reader) .has-scene .gap { flex: 1 0 40px; height: auto; }
+  .has-scene .verse { text-align: center; }
+  body:not(.reader) .has-scene .verse { font-size: 19px; } body:not(.reader) .has-scene .verse.long { font-size: 17.5px; }
+  body:not(.reader) .has-scene .verse.hadith { font-family: "Amiri", "Traditional Arabic", serif; font-size: 20px; line-height: 1.8; } body:not(.reader) .has-scene .verse.hadith.long { font-size: 17.5px; line-height: 1.75; } /* hadiths: bigger and sturdier (owner, 2026-12-14) */
+  .has-scene .foot { margin-top: 22px; } /* lifts the verse off the bottom */
+  .say { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); position: relative; }
+  .has-scene .say { border-top: 0; margin-top: 0; padding-top: 0; }
+  .scroll { max-height: 170px; overflow-y: auto; padding: 30px 30px 26px; margin: -30px -30px -20px;
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%); }
+  .scroll::-webkit-scrollbar { width: 5px; } .scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.3); border-radius: 3px; }
+  .verse { direction: rtl; text-align: right; font-family: "Quran", "Traditional Arabic", "Sakkal Majalla", "Arabic Typesetting", serif;
+           font-size: 17px; line-height: 1.95; color: var(--glow);
+           text-shadow: 0 0 6px var(--glow), 0 0 18px rgba(255,220,140,.5); animation: glow 3.6s ease-in-out infinite; }
+  .verse.hadith { font-family: "Traditional Arabic", "Sakkal Majalla", "Segoe UI", serif; font-size: 16.5px; line-height: 1.4; }
+  .verse.long { font-size: 15.5px; line-height: 1.8; }
+  .verse.hadith.long { line-height: 1.4; }
+  .sunrise .verse { color: #6b3200; text-shadow: 0 0 8px #fff3c4, 0 0 18px #ffe08a; }
+  @keyframes glow { 50% { text-shadow: 0 0 10px var(--glow), 0 0 28px rgba(255,220,140,.78); } }
+  .meaning { margin-top: 6px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+  .ref { font-size: 10px; color: var(--muted); font-weight: 600; opacity: .85; }
+  /* on a picture: the reference and the translation in the title's serif, a little larger and heavier, with soft edges */
+  .has-scene .ref, .has-scene .meaning { font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; font-weight: 700; opacity: .95;
+    color: color-mix(in srgb, var(--name) 70%, #fff); text-shadow: 0 0 1px currentColor, 0 1px 3px rgba(0,0,0,.7), 0 0 8px rgba(0,0,0,.5); }
+  .has-scene .ref { font-size: 12px; } .has-scene .meaning { font-size: 14.5px; font-weight: 400; text-shadow: 0 0 .8px currentColor, 0 1px 3px rgba(0,0,0,.7), 0 0 8px rgba(0,0,0,.5); }
+  .btns { display: flex; gap: 6px; flex: none; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  /* calm glass buttons: the same translucent pill whether playing or not; only the small sign changes (play / pause) */
+  .btn { display: inline-flex; align-items: center; gap: 7px; background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 5px 13px; font-size: 13.5px; font-weight: 600;
+    backdrop-filter: blur(6px); transition: background .5s ease; }
+  .btn[hidden] { display: none; }
+  .btn:hover { background: rgba(255,255,255,.2); }
+  .btn .ic { position: relative; width: 11px; height: 12px; flex: none; }
+  .btn .ic::before, .btn .ic::after { content: ""; position: absolute; inset: 0; background: currentColor; transition: opacity .45s ease; }
+  .btn .ic::before { clip-path: polygon(8% 0, 100% 50%, 8% 100%); }                                             /* play */
+  .btn .ic::after { clip-path: polygon(8% 4%, 38% 4%, 38% 96%, 8% 96%, 8% 4%, 62% 4%, 92% 4%, 92% 96%, 62% 96%, 62% 4%); opacity: 0; } /* pause */
+  .btn.playing .ic::before { opacity: 0; } .btn.playing .ic::after { opacity: 1; }
+
+  .close { z-index: 30; position: absolute; top: 8px; right: 10px; width: 24px; height: 24px; border-radius: 50%;
+           background: var(--btn); font-size: 12px; line-height: 24px; opacity: .65; transition: opacity .2s; -webkit-app-region: no-drag; } /* always on top of everything in the card, never part of a drag area */
+  .close:hover { opacity: 1; }
+  .bar { position: absolute; left: 0; bottom: 0; height: 26px; width: 100%; transform-origin: left; pointer-events: none; opacity: .75;
+         background: radial-gradient(ellipse 55% 100% at 50% 100%, var(--glow), transparent 70%);
+         -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 78%, transparent 100%); mix-blend-mode: screen; filter: blur(3px);
+         animation: barbreath 5s ease-in-out infinite; }
+  @keyframes barbreath { 50% { opacity: .45; } }
+  .hint { margin-top: 8px; font-size: 11px; color: var(--muted); }
+
+  /* the larger reading window */
+  body.reader .card { transform: none; padding: 26px 30px 22px; }
+  /* The Read window is moved by its top area. The drag area is its own strip that stops well short of the ✕:
+     a drag area lying over the ✕ swallows the click in Windows, whatever "no-drag" says (seen 2026-12-14). */
+  .dragbar { display: none; }
+  body.reader .dragbar { display: block; position: absolute; top: 0; left: 0; right: 64px; height: 240px; -webkit-app-region: drag; }
+  body.reader.edit .dragbar { display: none; }
+  body.reader .head { cursor: default; }
+  body.reader .rows, body.reader .hint, body.reader #read { display: none; }
+  body.reader .card:not(.has-scene) .title { font-size: 15px; font-weight: 600; color: var(--muted); }
+  body.reader .ar-name { font-size: 34px; }
+  /* Read window with a picture: the same top block as the card (English stack left, Arabic name right, with the
+     owner's own placement), simply drawn larger to match the wider window */
+  body.reader .has-scene .ar-name { position: absolute; right: 100px; top: 61px; margin: 0; z-index: 1; white-space: nowrap; zoom: 1.45; }
+  body.reader .has-scene .lead { position: relative; z-index: 2; zoom: 1.4; }
+  body.reader .has-scene .head { min-height: 250px; }
+  body.reader .gap { height: 10px; }
+  /* the Mushaf surah-heading font: whole names as pictures (Fajr, Asr, Jumuah only), recoloured to each card's name colour */
+  @font-face { font-family: "Surah Heading"; src: url("assets/fonts/QuranSurah2.ttf"); }
+  @font-palette-values --sh-fajr { font-family: "Surah Heading"; override-colors: 0 #f4e4d6, 1 #f4e4d6, 2 #f4e4d6, 3 #f4e4d6, 4 #f4e4d6, 5 #f4e4d6, 6 #f4e4d6, 7 #f4e4d6, 8 #f4e4d6, 9 #f4e4d6, 10 #f4e4d6, 11 #f4e4d6, 12 #f4e4d6, 13 #f4e4d6, 14 #f4e4d6, 15 #f4e4d6, 16 #f4e4d6, 17 #f4e4d6, 18 #f4e4d6, 19 #f4e4d6, 20 #f4e4d6, 21 #f4e4d6, 22 #f4e4d6; } .fajr .ar-name .lo.surah { font-palette: --sh-fajr; }
+  @font-palette-values --sh-sunrise { font-family: "Surah Heading"; override-colors: 0 #ffecc8, 1 #ffecc8, 2 #ffecc8, 3 #ffecc8, 4 #ffecc8, 5 #ffecc8, 6 #ffecc8, 7 #ffecc8, 8 #ffecc8, 9 #ffecc8, 10 #ffecc8, 11 #ffecc8, 12 #ffecc8, 13 #ffecc8, 14 #ffecc8, 15 #ffecc8, 16 #ffecc8, 17 #ffecc8, 18 #ffecc8, 19 #ffecc8, 20 #ffecc8, 21 #ffecc8, 22 #ffecc8; } .sunrise .ar-name .lo.surah { font-palette: --sh-sunrise; }
+  @font-palette-values --sh-dhuhr { font-family: "Surah Heading"; override-colors: 0 #fff3d2, 1 #fff3d2, 2 #fff3d2, 3 #fff3d2, 4 #fff3d2, 5 #fff3d2, 6 #fff3d2, 7 #fff3d2, 8 #fff3d2, 9 #fff3d2, 10 #fff3d2, 11 #fff3d2, 12 #fff3d2, 13 #fff3d2, 14 #fff3d2, 15 #fff3d2, 16 #fff3d2, 17 #fff3d2, 18 #fff3d2, 19 #fff3d2, 20 #fff3d2, 21 #fff3d2, 22 #fff3d2; } .dhuhr .ar-name .lo.surah { font-palette: --sh-dhuhr; }
+  @font-palette-values --sh-asr { font-family: "Surah Heading"; override-colors: 0 #ffe1b4, 1 #ffe1b4, 2 #ffe1b4, 3 #ffe1b4, 4 #ffe1b4, 5 #ffe1b4, 6 #ffe1b4, 7 #ffe1b4, 8 #ffe1b4, 9 #ffe1b4, 10 #ffe1b4, 11 #ffe1b4, 12 #ffe1b4, 13 #ffe1b4, 14 #ffe1b4, 15 #ffe1b4, 16 #ffe1b4, 17 #ffe1b4, 18 #ffe1b4, 19 #ffe1b4, 20 #ffe1b4, 21 #ffe1b4, 22 #ffe1b4; } .asr .ar-name .lo.surah { font-palette: --sh-asr; }
+  @font-palette-values --sh-maghrib { font-family: "Surah Heading"; override-colors: 0 #ffd6b2, 1 #ffd6b2, 2 #ffd6b2, 3 #ffd6b2, 4 #ffd6b2, 5 #ffd6b2, 6 #ffd6b2, 7 #ffd6b2, 8 #ffd6b2, 9 #ffd6b2, 10 #ffd6b2, 11 #ffd6b2, 12 #ffd6b2, 13 #ffd6b2, 14 #ffd6b2, 15 #ffd6b2, 16 #ffd6b2, 17 #ffd6b2, 18 #ffd6b2, 19 #ffd6b2, 20 #ffd6b2, 21 #ffd6b2, 22 #ffd6b2; } .maghrib .ar-name .lo.surah { font-palette: --sh-maghrib; }
+  @font-palette-values --sh-isha { font-family: "Surah Heading"; override-colors: 0 #e9edf8, 1 #e9edf8, 2 #e9edf8, 3 #e9edf8, 4 #e9edf8, 5 #e9edf8, 6 #e9edf8, 7 #e9edf8, 8 #e9edf8, 9 #e9edf8, 10 #e9edf8, 11 #e9edf8, 12 #e9edf8, 13 #e9edf8, 14 #e9edf8, 15 #e9edf8, 16 #e9edf8, 17 #e9edf8, 18 #e9edf8, 19 #e9edf8, 20 #e9edf8, 21 #e9edf8, 22 #e9edf8; } .isha .ar-name .lo.surah { font-palette: --sh-isha; }
+  .has-scene .ar-name .lo.surah, .ar-name .lo.surah { font-family: "Surah Heading"; background-image: none; -webkit-background-clip: border-box; background-clip: border-box; -webkit-text-fill-color: currentColor; color: var(--name); }
+  /* the name floats over the card: its size and position never push the title, the verse or the card's size */
+  body:not(.reader) .has-scene .ar-name { position: absolute; right: 100px; top: 61px; margin: 0; z-index: 1; white-space: nowrap; }
+  body:not(.reader) .has-scene .lead { position: relative; z-index: 2; }
+  .has-scene .sub { white-space: nowrap; }
+  /* the English block is a centred stack: every line centred on the same axis */
+  .has-scene .lead { flex: 0 0 auto; text-align: left; }
+  .has-scene .lead .nm, .has-scene .lead .bk, .has-scene .lead .amt, .has-scene .title .now { display: block; width: fit-content; }
+  .has-scene .title { line-height: 1.08; }
+  .has-scene .sub { margin-top: 11px; line-height: 1.15; }
+  .has-scene .sub .amt { display: block; }
+  .ar-name .lo.surah { line-height: 1; }
+  /* "Adjust the prayer names" */
+  body.edit .ar-name { cursor: move; outline: 1px dashed rgba(255,255,255,.45); outline-offset: 6px; touch-action: none; user-select: none; }
+  body.edit .ar-name .lo { animation: none !important; transform: translateX(8px); } /* shown where the glide ends */
+  body.edit .card { -webkit-app-region: no-drag; }
+  .ed { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(20,22,30,.94); color: #e9ecf4; font: 12.5px "Segoe UI", sans-serif; -webkit-app-region: drag; }
+  .ed-h { opacity: .75; margin-bottom: 8px; line-height: 1.4; }
+  .ed-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; -webkit-app-region: no-drag; }
+  .ed-b { background: rgba(255,255,255,.1); color: inherit; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  .ed-b:hover { background: rgba(255,255,255,.2); } .ed-b.on { background: #e9c98a; color: #1b1b1b; border-color: transparent; }
+  select.ed-b option { color: #111; }
+  .ed-v { min-width: 52px; text-align: center; opacity: .8; }
+  .ed-t { flex: 1; background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; padding: 4px 10px; font: 26px "Traditional Arabic", "Segoe UI", serif; }
+  body.reader .scroll { max-height: 68vh; }
+  body.reader .verse { font-size: 32px; line-height: 2.1; }
+  body.reader .verse.hadith { font-size: 26px; line-height: 1.9; }
+  body.reader .meaning { font-size: 16px; line-height: 1.6; margin-top: 14px; }
+  body.reader .close { -webkit-app-region: no-drag; opacity: 1; }
+</style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="scene" id="scene" hidden><img id="sceneImg" alt=""><div class="fx" id="fx"></div></div>
+    <div class="shade" id="shade" hidden></div>
+    <div class="sun" id="sun" hidden></div>
+    <div class="stars" id="stars" hidden></div>
+    <div class="dragbar"></div>
+    <button class="close" id="close" title="Close">✕</button>
+    <div class="content">
+      <div class="head" id="head">
+        <div class="top">
+          <div class="lead"><div class="title" id="title"></div><div class="sub" id="sub"></div><div class="eyebrow" id="eyebrow"></div></div>
+          <span class="ar-name" id="ar"></span>
+        </div>
+        <div class="rows" id="rows"></div>
+      </div>
+      <div class="gap"></div>
+      <div class="say" id="say">
+        <div class="scroll">
+          <div class="verse" id="verse"></div>
+          <div class="meaning" id="meaning"></div>
+        </div>
+        <div class="foot">
+          <span class="ref" id="ref"></span>
+          <span class="btns">
+            <button class="btn" id="play" hidden><span class="ic"></span>Listen</button>
+            <button class="btn" id="read">Read</button>
+          </span>
+        </div>
+      </div>
+      <div class="hint" id="hint" hidden>Click the top of the card to stop the alarm</div>
+    </div>
+    <div class="bar" id="bar"></div>
+  </div>
+  <script src="depth.js"></script>
+  <script src="notify.js"></script>
+</body>
+</html>

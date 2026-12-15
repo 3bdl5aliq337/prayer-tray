@@ -1,0 +1,36 @@
+{
+  "name": "prayer-tray",
+  "version": "0.1.0",
+  "description": "Windows tray app for prayer times: a card before each prayer with a verse or hadith, recitation, and back-at-desk times",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "demo": "electron . --demo",
+    "test": "node test/schedule.test.js",
+    "icon": "node scripts/make-icon.js"
+  },
+  "keywords": [
+    "prayer-times",
+    "salah",
+    "adhan",
+    "quran",
+    "islam",
+    "windows",
+    "tray",
+    "electron"
+  ],
+  "author": "3bdl5aliq337",
+  "license": "GPL-3.0-or-later",
+  "type": "commonjs",
+  "dependencies": {
+    "adhan": "^4.4.6"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0"
+  },
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/3bdl5aliq337/prayer-tray.git"
+  }
+}
